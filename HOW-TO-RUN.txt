@@ -1,0 +1,18 @@
+Spec Kit Telemetry - run without the installer (Windows)
+
+Needs Node.js 18 or newer (node -v). No npm install needed.
+
+1. Start it: double-click start.cmd  (or: node server.js)
+   Dashboard: http://localhost:4318/   Keep the window open; closing it stops the receiver.
+   On start it also switches on Claude Code and GitHub Copilot telemetry for your user
+   (a backup of each settings file is made first).
+
+2. The first time only: quit VS Code completely (File > Exit) and start it again,
+   and restart Claude Code, so they start sending telemetry.
+
+3. To remove (from this folder):
+     node unconfigure.js      (or double-click unconfigure.cmd)
+   then close the window and delete this folder (your data is in the data folder here).
+
+To start without changing any settings: node server.js --no-configure
+Full setup details: README.md

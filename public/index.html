@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec Kit Telemetry</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10); --hover: rgba(11,11,11,0.05);
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647; --other: #a3a3a3;
+    --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d; --accent: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --hover: rgba(255,255,255,0.06);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263; --other: #6b6b6b;
+      --accent: #338ced;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --hover: rgba(255,255,255,0.06);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263; --other: #6b6b6b;
+    --accent: #338ced;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--page); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0; }
+  .sub { color: var(--ink2); font-size: 13px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--other); }
+  .dot.live { background: var(--good); }
+  .dot.err { background: var(--crit); }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--ink2); font: inherit; padding: 4px 10px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--hover); color: var(--ink); font-weight: 600; }
+  label.f { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); font-size: 13px; }
+  select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; max-width: 220px; }
+  .spacer { flex: 1; }
+  .btn { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .btn:hover, .seg button:hover { background: var(--hover); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile, .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .tile { padding: 12px 14px; }
+  .tile .label { color: var(--ink2); font-size: 13px; }
+  .tile .value { font-size: 26px; font-weight: 600; margin-top: 2px; }
+  .tile.hero .value { font-size: 48px; line-height: 1.1; }
+  .tile.hero { grid-column: span 2; }
+  .tile .note { color: var(--ink2); font-size: 12px; margin-top: 2px; }
+
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; margin-bottom: 12px; }
+  .panel { padding: 12px 14px; margin-bottom: 12px; min-width: 0; }
+  .grid2 .panel { margin-bottom: 0; }
+  .panel h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .panel .desc { color: var(--ink2); font-size: 12px; margin: 2px 0 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink2); margin-bottom: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .chart { width: 100%; position: relative; }
+  .chart svg { display: block; overflow: visible; }
+  .chart text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .chart text.lbl { fill: var(--ink); font-size: 12px; }
+  .empty { color: var(--ink2); padding: 28px 8px; text-align: center; font-size: 13px; }
+  .hit { fill: transparent; cursor: default; }
+  .hit:hover { fill: var(--hover); }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th { color: var(--ink2); font-weight: 500; position: sticky; top: 0; background: var(--surface); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.run { cursor: pointer; }
+  tr.run:hover td { background: var(--hover); }
+  tr.detail td { background: var(--page); padding: 0 8px 8px 28px; }
+  tr.detail table { font-size: 12px; }
+  .chev { display: inline-block; width: 12px; color: var(--ink2); }
+  .tag { display: inline-flex; align-items: center; gap: 6px; }
+  .tag i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .muted { color: var(--ink2); }
+
+  #tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15); display: none; max-width: 320px; }
+  #tip .t { font-weight: 600; margin-bottom: 4px; }
+  #tip .r { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
+  #tip .r span:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); }
+  #tip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .warnbox { border: 1px solid var(--border); border-left: 3px solid var(--warn); background: var(--surface); padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; display: none; }
+  @media (max-width: 520px) { .tile.hero { grid-column: span 1; } .tile.hero .value { font-size: 40px; } }
+
+  /* ---------- app chrome (navbar, sidebar, footer) ---------- */
+  :root {
+    --nav-bg: linear-gradient(90deg, #1e1b4b 0%, #3730a3 55%, #0e7490 100%);
+    --nav-ink: #ffffff; --nav-ink2: rgba(255,255,255,0.75); --nav-chip: rgba(255,255,255,0.14);
+    --side-bg: #111827; --side-ink: #cbd5e1; --side-ink2: #8b95a7; --side-line: rgba(255,255,255,0.08);
+    --side-hover: rgba(255,255,255,0.06); --side-active: #4f46e5;
+    --foot-bg: linear-gradient(90deg, #1e1b4b 0%, #312e81 100%); --foot-ink: rgba(255,255,255,0.8);
+    --brand: #4f46e5; --brand-soft: rgba(79,70,229,0.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --nav-bg: linear-gradient(90deg, #151238 0%, #2a2580 55%, #0b5566 100%);
+      --side-bg: #0d1220; --foot-bg: linear-gradient(90deg, #151238 0%, #221f66 100%);
+      --brand: #818cf8; --brand-soft: rgba(129,140,248,0.14); --side-active: #6366f1;
+    }
+  }
+  :root[data-theme="dark"] {
+    --nav-bg: linear-gradient(90deg, #151238 0%, #2a2580 55%, #0b5566 100%);
+    --side-bg: #0d1220; --foot-bg: linear-gradient(90deg, #151238 0%, #221f66 100%);
+    --brand: #818cf8; --brand-soft: rgba(129,140,248,0.14); --side-active: #6366f1;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  .topbar { position: sticky; top: 0; z-index: 5; height: 56px; display: flex; align-items: center; gap: 12px;
+    padding: 0 16px; background: var(--nav-bg); color: var(--nav-ink); box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; flex: none;
+    background: linear-gradient(135deg, #22d3ee, #818cf8 60%, #f472b6); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); }
+  .logo svg { width: 18px; height: 18px; }
+  .brand b { font-size: 15px; font-weight: 650; white-space: nowrap; }
+  .brand small { display: block; font-size: 11px; color: var(--nav-ink2); white-space: nowrap; }
+  .topbar .spacer { flex: 1; }
+  .topbar .status { color: var(--nav-ink); background: var(--nav-chip); border-radius: 999px; padding: 5px 12px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+  .topbar .dot { background: #cbd5e1; box-shadow: 0 0 0 3px rgba(255,255,255,0.15); }
+  .topbar .dot.live { background: #4ade80; }
+  .topbar .dot.err { background: #f87171; }
+  .iconbtn { width: 34px; height: 34px; border-radius: 8px; border: 0; cursor: pointer; display: grid; place-items: center;
+    background: var(--nav-chip); color: var(--nav-ink); font-size: 16px; }
+  .iconbtn:hover { background: rgba(255,255,255,0.24); }
+
+  .shell { display: flex; min-height: calc(100vh - 56px); }
+  .side { width: 228px; flex: none; background: var(--side-bg); color: var(--side-ink); position: sticky; top: 56px;
+    height: calc(100vh - 56px); overflow-y: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 18px; }
+  .side h3 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--side-ink2); margin: 0 8px 6px; font-weight: 600; }
+  .side nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--side-ink);
+    text-decoration: none; font-size: 13px; border-left: 3px solid transparent; }
+  .side nav a:hover { background: var(--side-hover); color: #fff; }
+  .side nav a.active { background: linear-gradient(90deg, rgba(99,102,241,0.30), rgba(99,102,241,0.06)); border-left-color: #818cf8; color: #fff; font-weight: 600; }
+  .side nav a .ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; flex: none; color: #fff; }
+  .side .src { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: 13px; }
+  .side .src i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .side .src span:last-child { margin-left: auto; color: var(--side-ink2); font-variant-numeric: tabular-nums; }
+  .side .info { margin-top: auto; border-top: 1px solid var(--side-line); padding: 12px 10px 0; font-size: 12px; color: var(--side-ink2); line-height: 1.6; }
+  .side .info code { color: var(--side-ink); }
+
+  .side { transition: width 0.2s ease, padding 0.2s ease; }
+  .side nav a .lbl { white-space: nowrap; overflow: hidden; }
+  .shell.collapsed .side { width: 64px; padding-left: 10px; padding-right: 10px; }
+  .shell.collapsed .side h3, .shell.collapsed .side .sources, .shell.collapsed .side .info,
+  .shell.collapsed .side nav a .lbl { display: none; }
+  .shell.collapsed .side nav a { justify-content: center; padding: 8px 0; border-left-color: transparent; }
+  .shell.collapsed .side nav a.active { background: rgba(99,102,241,0.30); box-shadow: inset 0 0 0 1px #818cf8; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .main .wrap { flex: 1; width: 100%; }
+  .pagehead { margin: 4px 0 14px; }
+  .pagehead h1 { font-size: 20px; }
+  section[id], .grid2 > section[id] { scroll-margin-top: 72px; }
+
+  .filters { border-left: 3px solid var(--brand); border-color: color-mix(in srgb, var(--brand) 25%, transparent); border-left-color: var(--brand);
+    background:
+      radial-gradient(circle at 100% 0%, color-mix(in srgb, #0ea5e9 14%, transparent), transparent 45%),
+      linear-gradient(90deg, color-mix(in srgb, var(--brand) 13%, var(--surface)) 0%, color-mix(in srgb, #14b8a6 8%, var(--surface)) 100%);
+    box-shadow: 0 1px 3px rgba(30,27,75,0.08); padding: 12px 14px; }
+  .filters label.f { color: color-mix(in srgb, var(--brand) 70%, var(--ink)); font-weight: 600; }
+  .filters .seg, .filters select { background: var(--surface); border-color: color-mix(in srgb, var(--brand) 30%, transparent); }
+  .filters .btn:not(.primary) { background: var(--surface); }
+  .filters input[type="checkbox"] { accent-color: var(--brand); }
+  .seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.1); background: var(--brand); }
+
+  .tile { position: relative; overflow: hidden; border-top: 3px solid var(--acc, var(--brand)); }
+  .tile .label { display: flex; align-items: center; gap: 8px; }
+  .tile .label .ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px;
+    background: color-mix(in srgb, var(--acc, var(--brand)) 16%, transparent); color: var(--acc, var(--brand)); }
+  .tile.hero { background: linear-gradient(135deg, color-mix(in srgb, var(--acc) 10%, var(--surface)), var(--surface) 70%); }
+  .panel h2 { display: flex; align-items: center; gap: 8px; }
+  .panel h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--acc, var(--brand)); }
+  th { background: color-mix(in srgb, var(--brand) 7%, var(--surface)); color: var(--ink); }
+
+  .foot { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -2px 10px rgba(0,0,0,0.18);
+    background: var(--foot-bg); color: var(--foot-ink); font-size: 12px; padding: 10px 16px;
+    display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  .foot b { color: #fff; font-weight: 600; }
+  .foot .spacer { flex: 1; }
+  .foot code { color: #fff; }
+
+  @media (max-width: 900px) {
+    .shell { flex-direction: column; }
+    .side { width: auto; height: auto; position: sticky; top: 56px; z-index: 4; padding: 6px 12px; flex-direction: row; overflow-x: auto; }
+    .side h3, .side .sources, .side .info { display: none; }
+    .side nav { display: flex; gap: 4px; }
+    .side nav a { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; border-radius: 6px; }
+    .side nav a.active { border-bottom-color: #818cf8; }
+    .brand small { display: none; }
+    .shell.collapsed .side { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="iconbtn" id="side-toggle" aria-controls="sidebar" aria-expanded="true" title="Collapse sidebar" aria-label="Collapse sidebar">☰</button>
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 19V11M12 19V5M19 19v-6"/></svg></div>
+    <div><b>Spec Kit Telemetry</b><small>Tokens · models · cost per /speckit command</small></div>
+  </div>
+  <span class="spacer"></span>
+  <div class="status" id="status"><span class="dot"></span><span>Connecting…</span></div>
+  <button class="iconbtn" id="theme" title="Toggle light / dark" aria-label="Toggle light or dark theme">◐</button>
+</header>
+
+<div class="shell">
+<aside class="side" id="sidebar">
+  <div>
+    <h3>Dashboard</h3>
+    <nav id="sidenav">
+      <a href="#sec-overview" class="active" title="Overview"><span class="ic" style="background:#6366f1">◆</span><span class="lbl">Overview</span></a>
+      <a href="#sec-time" title="Tokens over time"><span class="ic" style="background:#0ea5e9">▤</span><span class="lbl">Tokens over time</span></a>
+      <a href="#sec-commands" title="By command"><span class="ic" style="background:#14b8a6">⌘</span><span class="lbl">By command</span></a>
+      <a href="#sec-models" title="By model"><span class="ic" style="background:#f59e0b">◎</span><span class="lbl">By model</span></a>
+      <a href="#sec-runs" title="Command runs"><span class="ic" style="background:#ec4899">☰</span><span class="lbl">Command runs</span></a>
+    </nav>
+  </div>
+  <div class="sources">
+    <h3>Sources</h3>
+    <div class="src"><i style="background:var(--s1)"></i><span>GitHub Copilot</span><span id="src-copilot">0</span></div>
+    <div class="src"><i style="background:var(--s2)"></i><span>Claude Code</span><span id="src-claude-code">0</span></div>
+  </div>
+  <div class="info" id="side-info">Receiver: <code>localhost:4318</code><br>Store: <code>data/telemetry.jsonl</code></div>
+</aside>
+
+<main class="main">
+<div class="wrap">
+  <div class="pagehead">
+    <h1>Token usage</h1>
+    <div class="sub">Tokens, models and cost for each <code>/speckit.*</code> command · GitHub Copilot and Claude Code</div>
+  </div>
+
+  <div class="warnbox" id="warn"></div>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <div class="seg" id="range" aria-label="Time range">
+      <button data-v="1h">1h</button><button data-v="24h">24h</button><button data-v="7d">7d</button><button data-v="30d">30d</button><button data-v="all">All</button>
+    </div>
+    <label class="f">Tool <select id="f-tool"></select></label>
+    <label class="f">Command <select id="f-command"></select></label>
+    <label class="f">Model <select id="f-model"></select></label>
+    <span class="spacer"></span>
+    <label class="f"><input type="checkbox" id="auto" checked> Auto-refresh 10s</label>
+    <button class="btn primary" id="refresh">Refresh</button>
+  </div>
+
+  <section class="tiles" id="sec-overview"></section>
+
+  <section class="panel" id="sec-time" style="--acc:#0ea5e9">
+    <h2>Tokens over time</h2>
+    <div class="desc">Input + output tokens per interval, stacked by model</div>
+    <div class="legend" id="time-legend"></div>
+    <div class="chart" id="time-chart"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel" id="sec-commands" style="--acc:#14b8a6">
+      <h2>Tokens by Spec Kit command</h2>
+      <div class="desc">Input is split into fresh and cache-read tokens</div>
+      <div class="legend" id="cmd-legend"></div>
+      <div class="chart" id="cmd-chart"></div>
+    </section>
+    <section class="panel" id="sec-models" style="--acc:#f59e0b">
+      <h2>Tokens by model</h2>
+      <div class="desc">Share of all tokens in the selection</div>
+      <div class="chart" id="model-chart"></div>
+    </section>
+  </div>
+
+  <section class="panel" id="sec-runs" style="--acc:#ec4899">
+    <h2>Command runs</h2>
+    <div class="desc">One row per command or chat turn · click a row to see its LLM calls</div>
+    <div class="table-wrap" id="runs"></div>
+  </section>
+</div>
+<footer class="foot">
+  <span><b>Spec Kit Telemetry</b></span>
+  <span id="foot-meta">—</span>
+  <span class="spacer"></span>
+  <span id="foot-refresh">Not refreshed yet</span>
+</footer>
+</main>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const RANGES = { '1h': 3600e3, '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5, all: null };
+const CMD_ORDER = ['speckit.constitution', 'speckit.specify', 'speckit.clarify', 'speckit.plan',
+  'speckit.checklist', 'speckit.tasks', 'speckit.analyze', 'speckit.implement'];
+const UNATTR = '(no Spec Kit command)';
+const TOOL_LABEL = { copilot: 'GitHub Copilot', 'claude-code': 'Claude Code' };
+const TOOL_COLOR = { copilot: 'var(--s1)', 'claude-code': 'var(--s2)' };
+const TOKEN_SERIES = [
+  { key: 'fresh', name: 'Fresh input', color: 'var(--s1)' },
+  { key: 'cache', name: 'Cache read', color: 'var(--s2)' },
+  { key: 'out', name: 'Output', color: 'var(--s3)' },
+];
+const MAX_MODEL_COLORS = 7;
+
+const load = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const state = {
+  range: load('sk.range', '24h'), tool: 'all', command: 'all', model: 'all',
+  data: { calls: [], runs: [] }, modelOrder: [], expanded: new Set(), runLimit: 50,
+};
+
+// ---------- formatting ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function compact(n) {
+  n = n || 0;
+  const a = Math.abs(n);
+  if (a >= 1e9) return (n / 1e9).toFixed(a >= 1e10 ? 0 : 1).replace(/\.0$/, '') + 'B';
+  if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+  if (a >= 1e4) return (n / 1e3).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'K';
+  return Math.round(n).toLocaleString();
+}
+const full = (n) => Math.round(n || 0).toLocaleString();
+const money = (c) => c == null ? '—' : '$' + (c > 0 && c < 0.01 ? c.toFixed(4) : c.toFixed(2));
+function dur(ms) {
+  if (ms == null || !isFinite(ms)) return '—';
+  if (ms < 1000) return Math.round(ms) + ' ms';
+  const s = ms / 1000;
+  if (s < 60) return s.toFixed(1) + ' s';
+  const m = Math.floor(s / 60), r = Math.round(s % 60);
+  return m < 60 ? `${m}m ${String(r).padStart(2, '0')}s` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+}
+const fmtTime = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const cmdLabel = (c) => c || UNATTR;
+const tokens = (c) => (c.input || 0) + (c.output || 0);
+const modelColor = (m) => {
+  const i = state.modelOrder.indexOf(m);
+  return i >= 0 && i < MAX_MODEL_COLORS ? `var(--s${i + 1})` : 'var(--other)';
+};
+const modelSeries = (m) => {
+  const i = state.modelOrder.indexOf(m);
+  return i >= 0 && i < MAX_MODEL_COLORS ? m : 'Other models';
+};
+
+// ---------- tooltip ----------
+const tip = $('#tip');
+function showTip(e, html) {
+  tip.innerHTML = html;
+  tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = Math.max(8, x) + 'px';
+  tip.style.top = Math.max(8, y) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+const tipRow = (name, val, color) => `<div class="r"><span>${color ? `<i style="background:${color}"></i>` : ''}${esc(name)}</span><span>${esc(val)}</span></div>`;
+
+// ---------- svg helpers ----------
+const NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function niceStep(max, count) {
+  const raw = max / count, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (raw <= m * p) return m * p;
+  return 10 * p;
+}
+// rect with 4px rounding on one data-end only
+function barPath(x, y, w, h, end, r = 4) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  if (end === 'top') return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  if (end === 'right') return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+  return `M${x},${y}h${w}v${h}h${-w}Z`;
+}
+function legend(host, items) {
+  host.innerHTML = items.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+}
+function emptyState(host, msg) {
+  host.innerHTML = `<div class="empty">${msg || 'No data for this selection.'}</div>`;
+}
+
+// ---------- data ----------
+function filtered() {
+  const span = RANGES[state.range];
+  const from = span ? Date.now() - span : 0;
+  return state.data.calls.filter((c) => c.ts >= from
+    && (state.tool === 'all' || c.tool === state.tool)
+    && (state.model === 'all' || c.model === state.model)
+    && (state.command === 'all' || cmdLabel(c.command) === state.command));
+}
+function cmdSort(a, b) {
+  const ia = CMD_ORDER.indexOf(a), ib = CMD_ORDER.indexOf(b);
+  if (a === UNATTR) return 1; if (b === UNATTR) return -1;
+  if (ia >= 0 && ib >= 0) return ia - ib;
+  if (ia >= 0) return -1; if (ib >= 0) return 1;
+  return a.localeCompare(b);
+}
+function fillSelect(id, values, current, labeler) {
+  const sel = $(id);
+  const opts = ['all', ...values];
+  if (current !== 'all' && !values.includes(current)) opts.push(current);
+  sel.innerHTML = opts.map((v) => `<option value="${esc(v)}"${v === current ? ' selected' : ''}>${esc(v === 'all' ? 'All' : (labeler ? labeler(v) : v))}</option>`).join('');
+}
+
+// ---------- tiles ----------
+function renderTiles(calls) {
+  const sum = (f) => calls.reduce((a, c) => a + (f(c) || 0), 0);
+  const input = sum((c) => c.input), output = sum((c) => c.output), cache = sum((c) => c.cacheRead);
+  const costCalls = calls.filter((c) => c.cost != null);
+  const cost = costCalls.reduce((a, c) => a + c.cost, 0);
+  const runs = new Set(calls.map((c) => c.runId || c.id));
+  const skRuns = new Set(calls.filter((c) => c.command).map((c) => c.runId || c.id));
+  const models = new Set(calls.map((c) => c.model));
+  const tiles = [
+    { hero: true, acc: '#6366f1', ic: 'Σ', label: 'Total tokens', value: compact(input + output), note: `${full(input + output)} tokens · ${calls.length.toLocaleString()} LLM calls` },
+    { acc: '#0ea5e9', ic: '↓', label: 'Input tokens', value: compact(input), note: input ? `${Math.round(cache / input * 100)}% read from cache` : '' },
+    { acc: '#14b8a6', ic: '↑', label: 'Output tokens', value: compact(output) },
+    { acc: '#f59e0b', ic: '$', label: 'Cost', value: costCalls.length ? money(cost) : '—', note: costCalls.length ? 'Reported by Claude Code' : 'Copilot doesn’t report cost' },
+    { acc: '#ec4899', ic: '▶', label: 'Spec Kit runs', value: compact(skRuns.size), note: `${compact(runs.size)} turns in total` },
+    { acc: '#8b5cf6', ic: '◎', label: 'Models used', value: compact(models.size) },
+  ];
+  $('#sec-overview').innerHTML = tiles.map((t) => `<div class="tile${t.hero ? ' hero' : ''}" style="--acc:${t.acc}"><div class="label"><span class="ic">${t.ic}</span>${esc(t.label)}</div><div class="value">${esc(t.value)}</div>${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>`).join('');
+}
+
+// ---------- time chart (stacked columns by model) ----------
+function pickBucket(span) {
+  for (const b of [60e3, 5 * 60e3, 15 * 60e3, 30 * 60e3, 3600e3, 3 * 3600e3, 6 * 3600e3, 12 * 3600e3, 864e5, 7 * 864e5]) {
+    if (span / b <= 60) return b;
+  }
+  return 30 * 864e5;
+}
+function renderTime(calls) {
+  const host = $('#time-chart');
+  if (!calls.length) { $('#time-legend').innerHTML = ''; return emptyState(host); }
+  const now = Date.now();
+  const span = RANGES[state.range];
+  let t0 = span ? now - span : Math.min(...calls.map((c) => c.ts));
+  if (now - t0 < 10 * 60e3) t0 = now - 10 * 60e3;
+  const bs = pickBucket(now - t0);
+  t0 = Math.floor(t0 / bs) * bs;
+  const nb = Math.max(1, Math.ceil((now - t0) / bs));
+
+  const seriesSet = new Set(calls.map((c) => modelSeries(c.model)));
+  const series = state.modelOrder.filter((m) => seriesSet.has(m));
+  if (seriesSet.has('Other models')) series.push('Other models');
+  const color = (s) => (s === 'Other models' ? 'var(--other)' : modelColor(s));
+  legend($('#time-legend'), series.map((s) => ({ name: s, color: color(s) })));
+
+  const buckets = Array.from({ length: nb }, () => ({ tot: 0, by: {}, n: 0 }));
+  for (const c of calls) {
+    const i = Math.floor((c.ts - t0) / bs);
+    if (i < 0 || i >= nb) continue;
+    const b = buckets[i], k = modelSeries(c.model), v = tokens(c);
+    b.tot += v; b.n++; b.by[k] = (b.by[k] || 0) + v;
+  }
+  const max = Math.max(1, ...buckets.map((b) => b.tot));
+  const step = niceStep(max, 4), top = Math.ceil(max / step) * step;
+
+  const W = host.clientWidth || 600, H = 240, m = { l: 48, r: 8, t: 8, b: 24 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  host.innerHTML = '';
+  const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': `Tokens over time, ${series.length} models, peak ${compact(max)} per interval` }, host);
+  const y = (v) => m.t + ph - (v / top) * ph;
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    svgEl('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), style: `stroke:${v === 0 ? 'var(--axis)' : 'var(--grid)'}`, 'stroke-width': 1, 'shape-rendering': 'crispEdges' }, svg);
+    svgEl('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg).textContent = compact(v);
+  }
+  const slot = pw / nb, bw = Math.max(2, Math.min(24, slot * 0.72));
+  const sameDay = bs < 864e5 && (now - t0) <= 864e5;
+  const xFmt = (t) => sameDay
+    ? new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + (bs < 864e5 ? ' ' + new Date(t).toLocaleTimeString(undefined, { hour: '2-digit' }) : '');
+  const every = Math.max(1, Math.ceil(nb / Math.max(2, Math.floor(pw / 90))));
+  buckets.forEach((b, i) => {
+    const x = m.l + i * slot + (slot - bw) / 2;
+    if (i % every === 0) svgEl('text', { x: m.l + i * slot + slot / 2, y: H - 6, 'text-anchor': 'middle' }, svg).textContent = xFmt(t0 + i * bs);
+    if (!b.tot) return;
+    let acc = 0;
+    const present = series.filter((s) => b.by[s]);
+    present.forEach((s, j) => {
+      const v = b.by[s];
+      const yTop = y(acc + v), yBot = y(acc);
+      let h = yBot - yTop;
+      if (j > 0) h -= 2; // 2px surface gap between stacked segments
+      acc += v;
+      if (h < 0.5) return;
+      svgEl('path', { d: barPath(x, yTop, bw, h, j === present.length - 1 ? 'top' : 'none'), style: `fill:${color(s)}` }, svg);
+    });
+  });
+  // hover columns
+  buckets.forEach((b, i) => {
+    const hit = svgEl('rect', { class: 'hit', x: m.l + i * slot, y: m.t, width: slot, height: ph }, svg);
+    hit.addEventListener('mousemove', (e) => {
+      const rows = series.filter((s) => b.by[s]).map((s) => tipRow(s, full(b.by[s]), color(s))).join('');
+      showTip(e, `<div class="t">${esc(fmtTime(t0 + i * bs))} – ${esc(fmtTime(t0 + (i + 1) * bs))}</div>${rows || '<div class="muted">No calls</div>'}${b.tot ? tipRow('Total', `${full(b.tot)} · ${b.n} calls`) : ''}`);
+    });
+    hit.addEventListener('mouseleave', hideTip);
+  });
+}
+
+// ---------- horizontal stacked bars ----------
+function renderHBars(host, rows, opts = {}) {
+  if (!rows.length) return emptyState(host);
+  const W = host.clientWidth || 400, rowH = 30, barH = 18;
+  const labelW = Math.min(170, Math.max(90, W * 0.34)), valueW = opts.valueW || 64;
+  const H = rows.length * rowH + 4, pw = Math.max(40, W - labelW - valueW - 8);
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  host.innerHTML = '';
+  const svg = svgEl('svg', { width: W, height: H, role: 'img', 'aria-label': opts.aria || '' }, host);
+  svgEl('line', { x1: labelW, x2: labelW, y1: 0, y2: H, style: 'stroke:var(--axis)', 'stroke-width': 1, 'shape-rendering': 'crispEdges' }, svg);
+  rows.forEach((r, i) => {
+    const yy = i * rowH + (rowH - barH) / 2;
+    const name = svgEl('text', { x: labelW - 8, y: yy + barH / 2 + 4, 'text-anchor': 'end', class: 'lbl' }, svg);
+    name.textContent = r.label.length > 26 ? r.label.slice(0, 25) + '…' : r.label;
+    let x = labelW;
+    const segs = r.segs.filter((s) => s.v > 0);
+    segs.forEach((s, j) => {
+      let w = (s.v / max) * pw;
+      if (j < segs.length - 1) w -= 2; // 2px gap
+      if (w >= 0.5) svgEl('path', { d: barPath(x, yy, w, barH, j === segs.length - 1 ? 'right' : 'none'), style: `fill:${s.color}` }, svg);
+      x += w + (j < segs.length - 1 ? 2 : 0);
+    });
+    svgEl('text', { x: x + 6, y: yy + barH / 2 + 4 }, svg).textContent = r.valueLabel;
+    const hit = svgEl('rect', { class: 'hit', x: 0, y: i * rowH, width: W, height: rowH }, svg);
+    hit.addEventListener('mousemove', (e) => showTip(e, r.tip));
+    hit.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function renderCommands(calls) {
+  legend($('#cmd-legend'), TOKEN_SERIES);
+  const agg = new Map();
+  for (const c of calls) {
+    const k = cmdLabel(c.command);
+    const a = agg.get(k) || { fresh: 0, cache: 0, out: 0, n: 0, runs: new Set(), cost: 0, hasCost: false };
+    a.cache += c.cacheRead || 0;
+    a.fresh += Math.max(0, (c.input || 0) - (c.cacheRead || 0));
+    a.out += c.output || 0;
+    a.n++; a.runs.add(c.runId || c.id);
+    if (c.cost != null) { a.cost += c.cost; a.hasCost = true; }
+    agg.set(k, a);
+  }
+  const rows = [...agg.keys()].sort(cmdSort).map((k) => {
+    const a = agg.get(k), total = a.fresh + a.cache + a.out;
+    return {
+      label: k, total, valueLabel: compact(total),
+      segs: TOKEN_SERIES.map((s) => ({ v: a[s.key], color: s.color })),
+      tip: `<div class="t">${esc(k)}</div>${TOKEN_SERIES.map((s) => tipRow(s.name, full(a[s.key]), s.color)).join('')}${tipRow('Total', full(total))}${tipRow('Runs · calls', `${a.runs.size} · ${a.n}`)}${a.hasCost ? tipRow('Cost', money(a.cost)) : ''}`,
+    };
+  });
+  renderHBars($('#cmd-chart'), rows, { aria: 'Tokens by Spec Kit command' });
+}
+
+function renderModels(calls) {
+  const agg = new Map();
+  for (const c of calls) {
+    const a = agg.get(c.model) || { in: 0, out: 0, n: 0, cost: 0, hasCost: false, tools: new Set() };
+    a.in += c.input || 0; a.out += c.output || 0; a.n++; a.tools.add(c.tool);
+    if (c.cost != null) { a.cost += c.cost; a.hasCost = true; }
+    agg.set(c.model, a);
+  }
+  const grand = [...agg.values()].reduce((s, a) => s + a.in + a.out, 0) || 1;
+  const rows = [...agg.entries()].sort((a, b) => (b[1].in + b[1].out) - (a[1].in + a[1].out)).map(([model, a]) => {
+    const total = a.in + a.out, pct = Math.round(total / grand * 100);
+    return {
+      label: model, total, valueLabel: `${compact(total)} · ${pct}%`,
+      segs: [{ v: total, color: modelColor(model) }],
+      tip: `<div class="t">${esc(model)}</div>${tipRow('Input', full(a.in))}${tipRow('Output', full(a.out))}${tipRow('Calls', a.n)}${a.hasCost ? tipRow('Cost', money(a.cost)) : ''}${tipRow('Tool', [...a.tools].map((t) => TOOL_LABEL[t] || t).join(', '))}`,
+    };
+  });
+  renderHBars($('#model-chart'), rows, { aria: 'Tokens by model', valueW: 90 });
+}
+
+// ---------- runs table ----------
+function renderRuns(calls) {
+  const host = $('#runs');
+  if (!calls.length) return emptyState(host, state.data.calls.length ? 'No runs match these filters.' : 'No telemetry yet. Run a <code>/speckit.*</code> command in Copilot or Claude Code; see README.md for setup.');
+  const runMap = new Map(state.data.runs.map((r) => [r.id, r]));
+  const groups = new Map();
+  for (const c of calls) {
+    const id = c.runId || c.id;
+    const g = groups.get(id) || { id, calls: [], tool: c.tool, command: c.command, start: Infinity, end: 0, in: 0, out: 0, cost: 0, hasCost: false, models: new Set() };
+    g.calls.push(c);
+    g.start = Math.min(g.start, c.ts);
+    g.end = Math.max(g.end, c.ts + (c.durationMs || 0));
+    g.in += c.input || 0; g.out += c.output || 0; g.models.add(c.model);
+    if (c.cost != null) { g.cost += c.cost; g.hasCost = true; }
+    groups.set(id, g);
+  }
+  for (const g of groups.values()) {
+    const r = runMap.get(g.id);
+    if (r) { if (r.start) g.start = Math.min(g.start, r.start); if (r.end) g.end = Math.max(g.end, r.end); }
+  }
+  const list = [...groups.values()].sort((a, b) => b.start - a.start);
+  const shown = list.slice(0, state.runLimit);
+  const rowsHtml = shown.map((g) => {
+    const open = state.expanded.has(g.id);
+    const main = `<tr class="run" data-id="${esc(g.id)}" aria-expanded="${open}">
+      <td><span class="chev">${open ? '▾' : '▸'}</span>${esc(fmtTime(g.start))}</td>
+      <td><span class="tag"><i style="background:${TOOL_COLOR[g.tool] || 'var(--other)'}"></i>${esc(TOOL_LABEL[g.tool] || g.tool)}</span></td>
+      <td>${g.command ? esc(g.command) : `<span class="muted">${esc(UNATTR)}</span>`}</td>
+      <td>${[...g.models].map((m) => `<span class="tag"><i style="background:${modelColor(m)}"></i>${esc(m)}</span>`).join(' ')}</td>
+      <td class="n">${g.calls.length}</td><td class="n">${full(g.in)}</td><td class="n">${full(g.out)}</td>
+      <td class="n">${full(g.in + g.out)}</td><td class="n">${g.hasCost ? money(g.cost) : '—'}</td><td class="n">${dur(g.end - g.start)}</td></tr>`;
+    if (!open) return main;
+    const detail = g.calls.slice().sort((a, b) => a.ts - b.ts).map((c) => `<tr>
+      <td>${esc(new Date(c.ts).toLocaleTimeString())}</td><td>${esc(c.model)}</td>
+      <td class="n">${full(c.input)}</td><td class="n">${full(c.cacheRead)}</td><td class="n">${full(c.output)}</td>
+      <td class="n">${c.cost != null ? money(c.cost) : '—'}</td><td class="n">${dur(c.durationMs)}</td>
+      <td>${c.error ? `<span class="muted">error: ${esc(c.error)}</span>` : ''}</td></tr>`).join('');
+    return main + `<tr class="detail"><td colspan="10"><table><thead><tr><th>Time</th><th>Model</th><th class="n">Input</th><th class="n">Cache read</th><th class="n">Output</th><th class="n">Cost</th><th class="n">Duration</th><th></th></tr></thead><tbody>${detail}</tbody></table></td></tr>`;
+  }).join('');
+  host.innerHTML = `<table><thead><tr><th>Started</th><th>Tool</th><th>Command</th><th>Models</th><th class="n">Calls</th><th class="n">Input</th><th class="n">Output</th><th class="n">Total</th><th class="n">Cost</th><th class="n">Duration</th></tr></thead><tbody>${rowsHtml}</tbody></table>`
+    + (list.length > shown.length ? `<div style="padding-top:8px"><button class="btn" id="more">Show ${Math.min(50, list.length - shown.length)} more of ${list.length - shown.length}</button></div>` : '');
+  host.querySelectorAll('tr.run').forEach((tr) => tr.addEventListener('click', () => {
+    const id = tr.dataset.id;
+    state.expanded.has(id) ? state.expanded.delete(id) : state.expanded.add(id);
+    renderRuns(filtered());
+  }));
+  const more = $('#more');
+  if (more) more.addEventListener('click', () => { state.runLimit += 50; renderRuns(filtered()); });
+}
+
+// ---------- orchestration ----------
+function render() {
+  const all = state.data.calls;
+  // Model colour order is computed over ALL data so filtering never repaints a model.
+  const byModel = new Map();
+  for (const c of all) byModel.set(c.model, (byModel.get(c.model) || 0) + tokens(c));
+  state.modelOrder = [...byModel.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map((e) => e[0]);
+
+  fillSelect('#f-tool', [...new Set(all.map((c) => c.tool))].sort(), state.tool, (v) => TOOL_LABEL[v] || v);
+  fillSelect('#f-command', [...new Set(all.map((c) => cmdLabel(c.command)))].sort(cmdSort), state.command);
+  fillSelect('#f-model', state.modelOrder, state.model);
+  document.querySelectorAll('#range button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === state.range)));
+
+  const calls = filtered();
+  renderTiles(calls);
+  renderTime(calls);
+  renderCommands(calls);
+  renderModels(calls);
+  renderRuns(calls);
+}
+
+async function refresh() {
+  try {
+    const [d, s] = await Promise.all([fetch('/api/data').then((r) => r.json()), fetch('/api/status').then((r) => r.json())]);
+    state.data = d;
+    renderStatus(s);
+    render();
+    renderChrome(s);
+  } catch (e) {
+    $('#status').innerHTML = `<span class="dot err"></span><span>Receiver not reachable</span>`;
+    $('#foot-refresh').textContent = 'Refresh failed at ' + new Date().toLocaleTimeString();
+  }
+}
+
+function renderChrome(s) {
+  const per = {};
+  for (const c of state.data.calls) per[c.tool] = (per[c.tool] || 0) + 1;
+  for (const t of ['copilot', 'claude-code']) $('#src-' + t).textContent = `${(per[t] || 0).toLocaleString()} calls`;
+  $('#side-info').innerHTML = `Receiver: <code>localhost:${esc(s.port)}</code><br>Store: <code>data/telemetry.jsonl</code><br>${esc(full(s.calls))} calls stored`;
+  $('#foot-meta').textContent = `${full(s.calls)} calls · ${full(s.runs)} runs stored`;
+  $('#foot-refresh').textContent = 'Last refreshed ' + new Date().toLocaleTimeString();
+}
+
+// ---------- theme toggle ----------
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(load('sk.theme', ''));
+$('#theme').addEventListener('click', () => {
+  const cur = document.documentElement.dataset.theme
+    || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  applyTheme(next); save('sk.theme', next);
+});
+
+// ---------- sidebar collapse / expand ----------
+const shell = $('.shell'), sideBtn = $('#side-toggle');
+function setSidebar(collapsed, persist) {
+  shell.classList.toggle('collapsed', collapsed);
+  sideBtn.setAttribute('aria-expanded', String(!collapsed));
+  const t = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  sideBtn.title = t; sideBtn.setAttribute('aria-label', t);
+  if (persist) { save('sk.sidebar', collapsed ? 'collapsed' : 'open'); setTimeout(render, 230); } // charts re-fit after the width transition
+}
+setSidebar(load('sk.sidebar', 'open') === 'collapsed', false);
+sideBtn.addEventListener('click', () => setSidebar(!shell.classList.contains('collapsed'), true));
+
+// ---------- sidebar scroll-spy ----------
+const navLinks = [...document.querySelectorAll('#sidenav a')];
+const spy = new IntersectionObserver((entries) => {
+  for (const en of entries) {
+    if (!en.isIntersecting) continue;
+    navLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id));
+  }
+}, { rootMargin: '-80px 0px -60% 0px' });
+navLinks.forEach((a) => { const t = document.querySelector(a.getAttribute('href')); if (t) spy.observe(t); });
+
+function renderStatus(s) {
+  const ago = s.lastReceived ? Date.now() - s.lastReceived : null;
+  const live = ago != null && ago < 5 * 60e3;
+  const when = ago == null ? 'waiting for telemetry' : `last data ${ago < 60e3 ? 'just now' : dur(ago).replace(/\s\d+s$/, '') + ' ago'}`;
+  $('#status').innerHTML = `<span class="dot ${live ? 'live' : ''}"></span><span>Receiver on :${esc(s.port)} · ${esc(when)}</span>`;
+  $('#status').title = `Received ${s.received.traces} trace, ${s.received.logs} log, ${s.received.metrics} metric batches · ${s.calls} calls stored`;
+  const warn = $('#warn');
+  if (s.errors) { warn.style.display = 'block'; warn.textContent = `${s.errors} payload(s) could not be decoded. Last: ${s.lastError}`; }
+  else warn.style.display = 'none';
+}
+
+$('#range').addEventListener('click', (e) => {
+  const v = e.target.dataset && e.target.dataset.v;
+  if (!v) return;
+  state.range = v; save('sk.range', v); state.runLimit = 50; render();
+});
+for (const [id, key] of [['#f-tool', 'tool'], ['#f-command', 'command'], ['#f-model', 'model']]) {
+  $(id).addEventListener('change', (e) => { state[key] = e.target.value; state.runLimit = 50; render(); });
+}
+$('#refresh').addEventListener('click', refresh);
+let timer = null;
+const setAuto = (on) => { clearInterval(timer); timer = on ? setInterval(refresh, 10000) : null; };
+$('#auto').addEventListener('change', (e) => setAuto(e.target.checked));
+let rz;
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 150); });
+setAuto(true);
+refresh();
+</script>
+</body>
+</html>

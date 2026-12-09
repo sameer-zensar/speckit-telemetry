@@ -1,0 +1,16 @@
+{
+  "name": "speckit-telemetry",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local OTLP receiver and dashboard for Spec Kit token/model usage in GitHub Copilot and Claude Code",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "start:raw": "node server.js --raw",
+    "unconfigure": "node unconfigure.js",
+    "test": "node test/smoke.js",
+    "demo": "node test/smoke.js --demo"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
